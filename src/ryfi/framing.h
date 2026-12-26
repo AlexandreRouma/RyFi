@@ -1,5 +1,6 @@
 #pragma once
 #include "dsp/processor.h"
+#include <bit>
 #include <stdint.h>
 
 namespace ryfi {
@@ -56,13 +57,15 @@ namespace ryfi {
         int run();
 
         inline static constexpr int distance(uint64_t a, uint64_t b) {
-            int dist = 0;
-            for (int i = 0; i < 64; i++) {
-                dist += ((a & 1) != (b & 1));
-                a >>= 1;
-                b >>= 1;
-            }
-            return dist;
+#if defined(__POPCNT__)
+            return std::popcount(a ^ b);
+#else
+            uint64_t x = a ^ b;
+            x -= (x >> 1) & 0x5555555555555555ULL;
+            x = (x & 0x3333333333333333ULL) + ((x >> 2) & 0x3333333333333333ULL);
+            x = (x + (x >> 4)) & 0x0F0F0F0F0F0F0F0FULL;
+            return static_cast<int>((x * 0x0101010101010101ULL) >> 56);
+#endif
         }
 
         // Frame reading counters
